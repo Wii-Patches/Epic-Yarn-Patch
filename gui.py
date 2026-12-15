@@ -20,6 +20,13 @@ try:
 except ImportError:                                    # fall back to click-to-browse
     HAVE_DND = False
 
+try:                                                   # anonymous crash reports (README: Crash reports)
+    import crash_report
+    crash_report.install('Epic-Yarn-Patch')
+except Exception:                                      # optional: never a reason not to start
+    pass
+
+
 BASE = TkinterDnD.Tk if HAVE_DND else tk.Tk
 
 
