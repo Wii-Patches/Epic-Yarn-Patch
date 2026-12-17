@@ -17,7 +17,7 @@ typedef signed short s16;
 typedef unsigned char u8;
 typedef signed char s8;
 
-#define R32(a) (*(volatile u32 *)(a))
+#define R32(a)    (*(volatile u32 *)(a))
 #define SI_BASE   0xCD006400u
 #define SI_OUT(c) (SI_BASE + (c) * 0xCu)
 #define SI_INH(c) (SI_BASE + 4 + (c) * 0xCu)
@@ -28,16 +28,16 @@ typedef signed char s8;
 
 struct chst {
     u32 pad_;
-    u8 norep;         /* consecutive frames with NOREP on this port */
-    u8 ours;          /* the last sample queued for this channel was ours */
-    u8 seen;          /* a pad answered on this frame */
+    u8 norep; /* consecutive frames with NOREP on this port */
+    u8 ours;  /* the last sample queued for this channel was ours */
+    u8 seen;  /* a pad answered on this frame */
     u8 pad0;
 };
 struct st {
-    u32 feed[8];      /* DEBUG_FEED: pad responses (hi, lo) per channel, written by a debugger */
-    u32 busy_tb;      /* when si:: was first seen busy (0 = idle) */
-    u32 probe_tb;     /* last SIGetType, on any port */
-    u32 rr;           /* the port whose turn it is to be probed */
+    u32 feed[8];  /* DEBUG_FEED: pad responses (hi, lo) per channel, written by a debugger */
+    u32 busy_tb;  /* when si:: was first seen busy (0 = idle) */
+    u32 probe_tb; /* last SIGetType, on any port */
+    u32 rr;       /* the port whose turn it is to be probed */
     struct chst ch[4];
 };
 extern struct st gc_state;
@@ -54,15 +54,13 @@ static inline u32 tb(void)
 static inline int gc_in(u32 c, u32 *h, u32 *l)
 {
 #ifdef DEBUG_FEED
-    if (!ST->feed[c * 2])
-        return 0;
+    if (!ST->feed[c * 2]) return 0;
     *h = ST->feed[c * 2];
     *l = ST->feed[c * 2 + 1];
     return 1;
 #else
     u32 v = R32(SI_INH(c));
-    if ((v & 0x80000000u) || !(v & 0x00800000u))
-        return 0;
+    if ((v & 0x80000000u) || !(v & 0x00800000u)) return 0;
     *h = v;
     *l = R32(SI_INL(c));
     return 1;
@@ -78,12 +76,11 @@ void gc_poll(u32 c)
     int confirmed;
     s32 busy;
 
-    if (c > 3)
-        return;
+    if (c > 3) return;
     s = &ST->ch[c];
-    sh = 24 - 8 * c;                  /* this port's byte in SISR */
-    en = 0x80u >> c;                  /* SIPOLL: poll enable */
-    vb = 0x08u >> c;                  /* SIPOLL: copy on vblank */
+    sh = 24 - 8 * c; /* this port's byte in SISR */
+    en = 0x80u >> c; /* SIPOLL: poll enable */
+    vb = 0x08u >> c; /* SIPOLL: copy on vblank */
 
     /* probe a port until a standard pad answers, at most one probe every 0.25 s across all four ports and
      * taking turns: probing every frame collided with the pad's own polling on hardware */
@@ -115,14 +112,13 @@ void gc_poll(u32 c)
         s->norep = 0;
     }
 
-    R32(SI_OUT(c)) = 0x00400300u;                                  /* poll command */
-    R32(SI_SR) = (sisr & (0x0Fu << sh)) | (0x80u << sh);           /* ack this port's errors, latch OUT */
+    R32(SI_OUT(c)) = 0x00400300u;                        /* poll command */
+    R32(SI_SR) = (sisr & (0x0Fu << sh)) | (0x80u << sh); /* ack this port's errors, latch OUT */
 
     type = types[c];
     confirmed = !(type & 0x80) && (type & 0x18000000u) == 0x08000000u;
     poll = R32(SI_POLL) & ~(en | vb);
-    if (!(poll & 0xFF00u))
-        poll |= 0x0100u;
+    if (!(poll & 0xFF00u)) poll |= 0x0100u;
     R32(SI_POLL) = poll | (confirmed ? (en | vb) : 0);
     /* si:: rewrites SIPOLL from its own shadow on every retrace */
     R32(SI_SHADOW) = (R32(SI_SHADOW) & ~(en | vb)) | (confirmed ? (en | vb) : 0);
@@ -180,11 +176,9 @@ void gc_poll(u32 c)
 
 static inline s16 stick(u32 raw)
 {
-    s32 v = ((s32)(raw & 0xFF) - 128) * 3;       /* pad ~+-100 -> game +-300 */
-    if (v > 308)
-        v = 308;
-    if (v < -308)
-        v = -308;
+    s32 v = ((s32)(raw & 0xFF) - 128) * 3; /* pad ~+-100 -> game +-300 */
+    if (v > 308) v = 308;
+    if (v < -308) v = -308;
     return (s16)v;
 }
 
@@ -228,21 +222,20 @@ static __attribute__((noinline)) u32 cc_buttons(u32 h)
 static __attribute__((noinline)) void fill_cc(u8 *e, u32 h, u32 l)
 {
     *(u16 *)(e + 0x2A) = (u16)cc_buttons(h);
-    *(s16 *)(e + 0x2C) = stick(h >> 8);          /* left stick x, y: the control stick */
+    *(s16 *)(e + 0x2C) = stick(h >> 8); /* left stick x, y: the control stick */
     *(s16 *)(e + 0x2E) = stick(h);
-    *(s16 *)(e + 0x30) = stick(l >> 24);         /* right stick x, y: the C-stick */
+    *(s16 *)(e + 0x30) = stick(l >> 24); /* right stick x, y: the C-stick */
     *(s16 *)(e + 0x32) = stick(l >> 16);
-    e[0x34] = (h & GC_L) ? 180 : 0;              /* analog L and R: the game reads them as buttons only */
+    e[0x34] = (h & GC_L) ? 180 : 0; /* analog L and R: the game reads them as buttons only */
     e[0x35] = (h & GC_R) ? 180 : 0;
-    e[0x28] = 2;                                 /* extension: Classic Controller */
-    e[0x29] = 0;                                 /* no extension error */
-    e[0x40] = 8;                                 /* format: classic + accelerometer + pointer */
+    e[0x28] = 2; /* extension: Classic Controller */
+    e[0x29] = 0; /* no extension error */
+    e[0x40] = 8; /* format: classic + accelerometer + pointer */
 }
 
 static inline u8 *ring_entry(u8 *k, u32 idx)
 {
-    if (idx < 0x10)
-        return k + 0x180 + idx * 0x42;
+    if (idx < 0x10) return k + 0x180 + idx * 0x42;
     return *(u8 **)(k + 0x5A0) + (idx - 0x10) * 0x42;
 }
 
@@ -252,8 +245,7 @@ void gc_sample(u8 *k, u32 c)
     struct chst *s;
     u32 h, l, idx, cnt, size, i;
 
-    if (c > 3)
-        return;
+    if (c > 3) return;
     s = &ST->ch[c];
     if (!gc_in(c, &h, &l)) {
         s->seen = 0;
@@ -264,15 +256,13 @@ void gc_sample(u8 *k, u32 c)
     size = 0x10 + *(u32 *)(k + 0x5A4);
     cnt = k[0x17B];
     idx = k[0x17A];
-    if (idx >= size)
-        idx = 0;
+    if (idx >= size) idx = 0;
 
     if (cnt == 0) {
         /* nothing queued: no Wii Remote (device type 0xFD, or never seen), or our own sample showing through */
         u8 dev = k[0x5C];
         u8 *e;
-        if (!(dev == 0 || dev == 0xFD || s->ours))
-            return;
+        if (!(dev == 0 || dev == 0xFD || s->ours)) return;
         e = ring_entry(k, idx);
         for (i = 0; i < 0x42; i += 2)
             *(u16 *)(e + i) = 0;
@@ -286,12 +276,10 @@ void gc_sample(u8 *k, u32 c)
     /* a real Wii Remote is delivering samples: a bare one gets the pad as its extension, a real Nunchuk or
      * Classic Controller is never touched */
     s->ours = 0;
-    if (cnt > size)
-        cnt = size;
+    if (cnt > size) cnt = size;
     for (i = 0; i < cnt; i++) {
         u8 *e = ring_entry(k, (idx + size - cnt + i) % size);
-        if (e[0x28] == 0)
-            fill_cc(e, h, l);
+        if (e[0x28] == 0) fill_cc(e, h, l);
     }
 }
 #endif
@@ -305,14 +293,11 @@ u32 gc_probe(u32 c, u32 *type)
     u8 *blk;
     s32 status;
 
-    if (c > 3 || !gc_in(c, &h, &l))
-        return 0;
+    if (c > 3 || !gc_in(c, &h, &l)) return 0;
     blk = *(u8 **)(WPAD_TBL + c * 4);
     status = *(s32 *)(blk + 0x900);
-    if (status != -1 && blk[0x905] != 0xFD)
-        return 0;
-    if (type)
-        *type = 2;
+    if (status != -1 && blk[0x905] != 0xFD) return 0;
+    if (type) *type = 2;
     return 1;
 }
 #endif
