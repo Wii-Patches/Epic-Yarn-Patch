@@ -22,6 +22,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import patch_dol
+import preflight
 from disc_ids import match_disc_id
 
 WII_MAGIC = 0x5D1C9EA3
@@ -93,6 +94,7 @@ def run(cmd):
 
 
 def identify(image):
+    preflight.check_type(image)
     got = read_disc_header(image)
     if not got:
         raise RuntimeError("%s is not a Wii disc image (.wbfs or .iso)" % os.path.basename(image))
